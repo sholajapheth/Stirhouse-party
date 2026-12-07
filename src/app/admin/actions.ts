@@ -63,6 +63,17 @@ export async function unapprove(ref: string) {
   revalidatePath("/admin");
 }
 
+/** Delete a registration. Only unconfirmed ones can go; paid registrations must be undone first. */
+export async function remove(ref: string) {
+  await requireAdmin();
+  const db = sql();
+  await db.transaction([
+    db`delete from attendees where registration_id in (select id from registrations where ref = ${ref} and status = 'pending')`,
+    db`delete from registrations where ref = ${ref} and status = 'pending'`,
+  ]);
+  revalidatePath("/admin");
+}
+
 type Family = { ref: string; code: string; name: string; people: { name: string; age: number }[]; at: string };
 export type CheckIn =
   | ({ result: "admitted" } & Family)

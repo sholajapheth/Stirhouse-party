@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { approve, resendEmail, unapprove } from "./actions";
+import { approve, remove, resendEmail, unapprove } from "./actions";
 import { SITE_URL, naira, waNumber } from "@/lib/config";
 
 export type Reg = {
@@ -55,7 +55,18 @@ export function RegCard({ r }: { r: Reg }) {
             }}
             className="h-12 flex-1 bg-berry px-5 text-sm font-semibold uppercase tracking-[0.1em] text-white hover:bg-berry-deep disabled:opacity-60"
           >
-            {pending ? "Approving…" : "Confirm payment"}
+            {pending ? "Working…" : "Confirm payment"}
+          </button>
+        ) : null}
+        {!paid ? (
+          <button
+            disabled={pending}
+            onClick={() => {
+              if (confirm(`Delete the registration from ${r.contact_name} (${r.ref})? This cannot be undone.`)) start(() => remove(r.ref));
+            }}
+            className="h-12 border-[1.5px] border-berry px-4 text-sm font-semibold uppercase tracking-[0.08em] text-berry hover:bg-berry-soft disabled:opacity-60"
+          >
+            Delete
           </button>
         ) : (
           <>
