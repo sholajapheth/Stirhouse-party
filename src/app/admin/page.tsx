@@ -14,11 +14,19 @@ const TABS = [
   ["all", "All"],
 ] as const;
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string }> }) {
+const KINDS = [
+  ["all", "Everyone"],
+  ["kids", "Kids"],
+  ["teens", "Teens"],
+] as const;
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; kind?: string }> }) {
   await requireAdmin();
   const sp = await searchParams;
   const tab = TABS.some(([t]) => t === sp.tab) ? sp.tab! : "pending";
+  const kind = KINDS.some(([k]) => k === sp.kind) ? sp.kind! : "all";
   const q = (sp.q ?? "").trim();
+  const href = (t: string, k: string) => `/admin?tab=${t}&kind=${k}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
   const like = `%${q}%`;
   const db = sql();
 
@@ -27,9 +35,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       count(*)::int as total,
       count(*) filter (where status = 'paid')::int as paid,
       coalesce(sum(amount) filter (where status = 'paid'), 0)::int as revenue,
-      (select count(*)::int from attendees a join registrations r on r.id = a.registration_id where r.status = 'paid') as expected,
-      (select count(*)::int from attendees a join registrations r on r.id = a.registration_id where r.checked_in_at is not null) as in_room
-    from registrations`) as { total: number; paid: number; revenue: number; expected: number; in_room: number }[];
+      (select count(*)::int from attendees a join registrations r on r.id = a.registration_id where r.status = 'paid' and (${kind} = 'all' or r.kind = ${kind})) as expected,
+      (select count(*)::int from attendees a join registrations r on r.id = a.registration_id where r.checked_in_at is not null and (${kind} = 'all' or r.kind = ${kind})) as in_room
+    from registrations where (${kind} = 'all' or kind = ${kind})`) as { total: number; paid: number; revenue: number; expected: number; in_room: number }[];
+
+  const breakdown = (await db`
+    select r.kind, r.status, count(distinct r.id)::int as regs, count(a.id)::int as people
+    from registrations r left join attendees a on a.registration_id = r.id
+    group by r.kind, r.status`) as { kind: string; status: string; regs: number; people: number }[];
+  const sum = (f: (b: (typeof breakdown)[number]) => boolean) => breakdown.filter(f).reduce((n, b) => n + b.people, 0);
+  const peopleBy = (k: string, t: string) => sum((b) => (k === "all" || b.kind === k) && (t === "all" || b.status === t));
+  const noun = kind === "teens" ? "teens" : kind === "kids" ? "children" : "children & teens";
 
   const regs = (await db`
     select r.id, r.ref, r.kind, r.email, r.contact_name, r.contact_phone, r.guardian_name, r.guardian_phone,
@@ -37,6 +53,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
            coalesce(json_agg(json_build_object('name', a.name, 'age', a.age) order by a.name) filter (where a.id is not null), '[]') as people
     from registrations r left join attendees a on a.registration_id = r.id
     where (${tab} = 'all' or r.status = ${tab})
+      and (${kind} = 'all' or r.kind = ${kind})
       and (${q} = '' or r.ref ilike ${like} or r.contact_name ilike ${like} or r.email ilike ${like}
            or r.contact_phone ilike ${like} or r.code ilike ${like}
            or exists (select 1 from attendees x where x.registration_id = r.id and x.name ilike ${like}))
@@ -66,8 +83,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
           <Stat k="In the room" v={`${stats.in_room} / ${stats.expected}`} />
         </dl>
 
-        <form className="mt-5 flex gap-2" role="search">
+        <nav className="mt-5 flex gap-2" aria-label="Kids or teens">
+          {KINDS.map(([k, label]) => (
+            <Link
+              key={k} href={href(tab, k)} aria-current={kind === k ? "page" : undefined}
+              className={["flex h-11 flex-1 items-center justify-center gap-2 border-[1.5px] border-pine text-xs font-semibold uppercase tracking-[0.1em] sm:flex-none sm:px-6", kind === k ? "bg-pine text-white" : "bg-white text-pine hover:bg-pine/5"].join(" ")}
+            >
+              {label}<span className="font-display text-lg leading-none opacity-80">{peopleBy(k, tab)}</span>
+            </Link>
+          ))}
+        </nav>
+
+        <form className="mt-3 flex gap-2" role="search">
           <input type="hidden" name="tab" value={tab} />
+          <input type="hidden" name="kind" value={kind} />
           <input
             name="q" defaultValue={q} placeholder="Search name, ref, phone, email, code" aria-label="Search"
             className="h-12 min-w-0 flex-1 rounded-none border-[1.5px] border-pine bg-white px-3.5 text-base outline-none focus:border-berry focus:ring-4 focus:ring-berry/15"
@@ -78,14 +107,19 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
         <nav className="mt-4 flex gap-1 overflow-x-auto border-b-[3px] border-pine" aria-label="Filter">
           {TABS.map(([t, label]) => (
             <Link
-              key={t} href={`/admin?tab=${t}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
+              key={t} href={href(t, kind)}
               className={["shrink-0 px-4 py-3 text-xs font-semibold uppercase tracking-[0.1em]", tab === t ? "bg-pine text-white" : "text-mute hover:text-pine"].join(" ")}
               aria-current={tab === t ? "page" : undefined}
             >
-              {label}
+              {label} <span className="ml-1 opacity-60">{peopleBy(kind, t)}</span>
             </Link>
           ))}
         </nav>
+
+        <p className="mt-3 text-sm text-mute">
+          Showing {regs.length} registration{regs.length === 1 ? "" : "s"} · {regs.reduce((n, r) => n + r.people.length, 0)} {noun}
+          {tab !== "all" ? ` · ${tab === "paid" ? "paid" : "awaiting payment"}` : ""}
+        </p>
 
         <ul className="mt-4 space-y-3">
           {regs.map((r) => <RegCard key={r.id} r={r} />)}
