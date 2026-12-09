@@ -57,3 +57,7 @@ export function waNumber(phone: string): string {
   if (d.startsWith("0")) return "234" + d.slice(1);
   return d;
 }
+
+/** Registration is closed. Set REGISTRATION_OPEN=true in the environment to reopen it. */
+export const REGISTRATION_OPEN = process.env.REGISTRATION_OPEN === "true";
+export const CLOSED_MESSAGE = "Registration is now closed. Thank you to everyone who registered. See you on December 12!";

@@ -7,10 +7,10 @@ import { Bells } from "@/components/Bells";
 import { Gallery } from "@/components/Gallery";
 import { PaymentPanel } from "@/components/PaymentPanel";
 import { Shell } from "@/components/Shell";
-import { BALL, EVENT, PRICE_PER_PERSON, naira } from "@/lib/config";
+import { BALL, EVENT, PRICE_PER_PERSON, REGISTRATION_OPEN, naira } from "@/lib/config";
 
 const STEPS = [
-  ["01", "Register", "Pick your event and tell us who’s coming."],
+  ["01", "Register", REGISTRATION_OPEN ? "Pick your event and tell us who’s coming." : "Registration is now closed."],
   ["02", "Pay by transfer", `${naira(PRICE_PER_PERSON)} each, using your reference.`],
   ["03", "Get your QR pass", "We confirm your payment and send your entry pass."],
 ];
@@ -60,9 +60,13 @@ export default function Home() {
               </Detail>
             </dl>
 
-            <Link href="/register/kids" className="rise mt-9 flex h-14 items-center justify-between bg-gold px-5 text-sm font-semibold uppercase tracking-[0.12em] text-pine-deep transition hover:bg-gold-soft" style={d(440)}>
-              Register your children <span className="text-xl">→</span>
-            </Link>
+            {REGISTRATION_OPEN ? (
+              <Link href="/register/kids" className="rise mt-9 flex h-14 items-center justify-between bg-gold px-5 text-sm font-semibold uppercase tracking-[0.12em] text-pine-deep transition hover:bg-gold-soft" style={d(440)}>
+                Register your children <span className="text-xl">→</span>
+              </Link>
+            ) : (
+              <p className="rise mt-9 flex h-14 items-center justify-center border border-gold/60 px-5 text-sm font-semibold uppercase tracking-[0.12em] text-gold" style={d(440)}>Registration closed</p>
+            )}
           </div>
         </div>
 
@@ -104,9 +108,13 @@ export default function Home() {
               <Detail k="Per teen" v={naira(PRICE_PER_PERSON)} />
             </dl>
 
-            <Link href="/register/teens" className="rise mt-9 flex h-14 items-center justify-between bg-gold px-5 text-sm font-semibold uppercase tracking-[0.12em] text-[#0b0907] transition hover:bg-gold-soft" style={d(440)}>
-              Register for the Ball <span className="text-xl">→</span>
-            </Link>
+            {REGISTRATION_OPEN ? (
+              <Link href="/register/teens" className="rise mt-9 flex h-14 items-center justify-between bg-gold px-5 text-sm font-semibold uppercase tracking-[0.12em] text-[#0b0907] transition hover:bg-gold-soft" style={d(440)}>
+                Register for the Ball <span className="text-xl">→</span>
+              </Link>
+            ) : (
+              <p className="rise mt-9 flex h-14 items-center justify-center border border-gold/60 px-5 text-sm font-semibold uppercase tracking-[0.12em] text-gold" style={d(440)}>Registration closed</p>
+            )}
           </div>
         </div>
       </section>

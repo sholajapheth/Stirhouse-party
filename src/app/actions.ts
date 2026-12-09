@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { PRICE_PER_PERSON } from "@/lib/config";
+import { CLOSED_MESSAGE, PRICE_PER_PERSON, REGISTRATION_OPEN } from "@/lib/config";
 import { sql } from "@/lib/db";
 import { makeRef } from "@/lib/ref";
 import { kidsSchema, teensSchema } from "@/lib/validation";
@@ -69,6 +69,7 @@ async function save(input: {
 }
 
 export async function registerKids(_: FormState, fd: FormData): Promise<FormState> {
+  if (!REGISTRATION_OPEN) return { message: CLOSED_MESSAGE };
   const names = fd.getAll("childName").map(String);
   const ages = fd.getAll("childAge").map(String);
   const parsed = kidsSchema.safeParse({
@@ -100,6 +101,7 @@ export async function registerKids(_: FormState, fd: FormData): Promise<FormStat
 }
 
 export async function registerTeen(_: FormState, fd: FormData): Promise<FormState> {
+  if (!REGISTRATION_OPEN) return { message: CLOSED_MESSAGE };
   const parsed = teensSchema.safeParse({
     email: fd.get("email"),
     contactName: fd.get("contactName"),
