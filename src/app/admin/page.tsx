@@ -116,6 +116,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
           ))}
         </nav>
 
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-[0.1em]">
+          <span className="text-mute">Export CSV</span>
+          {([["paid", "Paid"], ["pending", "Unpaid"], ["all", "All"]] as const).map(([st, label]) => (
+            <a key={st} href={`/admin/export?status=${st}&kind=${kind}`} download className="flex h-9 items-center border-[1.5px] border-pine px-3 text-pine hover:bg-pine hover:text-white">
+              {label} · {noun === "children & teens" ? "everyone" : noun}
+            </a>
+          ))}
+        </div>
+
         <p className="mt-3 text-sm text-mute">
           Showing {regs.length} registration{regs.length === 1 ? "" : "s"} · {regs.reduce((n, r) => n + r.people.length, 0)} {noun}
           {tab !== "all" ? ` · ${tab === "paid" ? "paid" : "awaiting payment"}` : ""}
